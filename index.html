@@ -614,6 +614,7 @@ function buildText(merged,n1,n2,meta){
     if(da)o+=`모레 ${da}\n`;
     if(meta.nb&&meta.nb>0)o+=`*국비 ${meta.nb}\n`;
     if(meta.tr)o+=`${meta.tr}\n`;
+    o+='\n';
   }
 
   /* ── 금일완료: 상태별 묶음, 묶음 안은 금액 큰 순 ── */
@@ -630,7 +631,7 @@ function buildText(merged,n1,n2,meta){
   /* ── 금일예정: 상담 / 잔액 / 재상담 ── */
   o+='★금일예정\n';
   ['상담','잔액','재상담'].forEach(sec=>{
-    o+=`-${sec}-\n`;
+    o+=`${sec==='상담'?'':'\n'}-${sec}-\n`;
     const rows=sortedTime(merged.예정.filter(r=>r.구분===sec));
     if(!rows.length){o+='-\n';return;}
     o+=rows.map(r=>sec==='상담'
@@ -640,14 +641,14 @@ function buildText(merged,n1,n2,meta){
   });
 
   /* ── 이후 잔액 및 추가: 날짜순 ── */
-  o+='★이후 잔액 및 추가\n';
+  o+='\n★이후 잔액 및 추가\n';
   const sd=sortedDate(merged.이후);
   o+=sd.length
     ? sd.map(r=>`${r.날짜} ${r.직원}/${r.고객} ${r.금액} ${r.상태}`).join('\n')+'\n'
     : '-\n';
 
   /* ── 환불 예정건: 날짜순 ── */
-  o+='★환불 예정건\n';
+  o+='\n★환불 예정건\n';
   const sr=sortedDate(merged.환불||[]);
   o+=sr.length
     ? sr.map(r=>`${r.날짜} ${r.직원}/${r.고객}${r.금액?' '+r.금액:''}`).join('\n')+'\n'
