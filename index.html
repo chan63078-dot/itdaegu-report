@@ -177,7 +177,8 @@ body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:14
       <div class="adm-ttl">🏛 관리자 입력 (출력 헤더에 반영)</div>
       <div class="adm-row">
         <label>금일 상담</label>
-        <input type="text" id="gSc" placeholder="예: 6/1" oninput="onMeta()">
+        <input type="number" id="gScA" inputmode="numeric" placeholder="완료·진행중" aria-label="진행완료 또는 진행중" oninput="onMeta()">
+        <input type="number" id="gScB" inputmode="numeric" placeholder="예정" aria-label="예정" oninput="onMeta()">
       </div>
       <div class="adm-row">
         <label>내일 상담+예정</label>
@@ -392,7 +393,9 @@ async function loadAllAndRender(){
   const meta=(await dbGet('meta'))||{};
   const act=document.activeElement?document.activeElement.id:'';
   const set=(id,v)=>{if(act!==id)document.getElementById(id).value=v||'';};
-  set('gSc',meta.sc); set('gTm',meta.tm); set('gDa',meta.da); set('gNb',meta.nb);
+  /* sc는 "완료·진행중/예정" 문자열로 저장 — 두 칸으로 쪼개서 채움 */
+  const sc=String(meta.sc||'').split('/'); set('gScA',sc[0]); set('gScB',sc[1]);
+  set('gTm',meta.tm); set('gDa',meta.da); set('gNb',meta.nb);
   /* tr은 "오전19>오후24>저녁N" 문자열로 저장 — 칸별로 다시 쪼개서 채움 */
   TR_SLOTS.forEach(([id,k])=>set(id,((meta.tr||'').match(new RegExp(k+'\\s*(\\d+)'))||[])[1]));
   renderOut(genOutput(all,meta));
@@ -776,7 +779,8 @@ const TR_SLOTS=[['gTrA','오전'],['gTrB','오후'],['gTrC','저녁']];
 function readMeta(){
   const g=id=>(document.getElementById(id).value||'').trim();
   const tr=TR_SLOTS.filter(([id])=>g(id)).map(([id,k])=>k+g(id)).join('>');
-  return {sc:g('gSc'), tm:g('gTm'), da:g('gDa'), nb:parseInt(document.getElementById('gNb').value)||0, tr};
+  const sc=(g('gScA')||g('gScB'))?`${g('gScA')||0}/${g('gScB')||0}`:'';
+  return {sc, tm:g('gTm'), da:g('gDa'), nb:parseInt(document.getElementById('gNb').value)||0, tr};
 }
 function onMeta(){
   clearTimeout(metaTimer);
