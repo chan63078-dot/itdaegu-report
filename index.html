@@ -195,7 +195,9 @@ body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:14
       </div>
       <div class="adm-row">
         <label>총 상담예정건</label>
-        <input type="text" id="gTr" placeholder="예: 오전25->오후23->저녁25" oninput="onMeta()">
+        <input type="number" id="gTrA" inputmode="numeric" placeholder="오전" aria-label="오전" oninput="onMeta()">
+        <input type="number" id="gTrB" inputmode="numeric" placeholder="오후" aria-label="오후" oninput="onMeta()">
+        <input type="number" id="gTrC" inputmode="numeric" placeholder="저녁" aria-label="저녁" oninput="onMeta()">
       </div>
     </div>
 
@@ -266,8 +268,8 @@ body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:14
           <br>
           <b>★금일예정</b> — 5칸이냐 4칸이냐로 자동 분류<br>
           <code>시간/직원/고객/사이즈</code> → <b>상담</b><br>
-          <code>시간/직원/고객/금액/잔액(50%)</code> → <b>잔액</b><br>
-          <code>시간/직원/고객/금액/미등록(50%)</code> → <b>재상담</b><br>
+          <code>시간/직원/고객/금액/잔액·추가(50%)</code> → <b>잔액</b><br>
+          · 재상담 칸은 항상 <code>-</code><br>
           · 상담 중이면 시간 자리에 <code>진행중</code><br>
           · 사이즈: 단과/반정규/정규/국비<br>
           <br>
@@ -399,7 +401,9 @@ async function loadAllAndRender(){
   const meta=(await dbGet('meta'))||{};
   const act=document.activeElement?document.activeElement.id:'';
   const set=(id,v)=>{if(act!==id)document.getElementById(id).value=v||'';};
-  set('gSc',meta.sc); set('gTm',meta.tm); set('gDa',meta.da); set('gNb',meta.nb); set('gTr',meta.tr);
+  set('gSc',meta.sc); set('gTm',meta.tm); set('gDa',meta.da); set('gNb',meta.nb);
+  /* tr은 "오전19>오후24>저녁N" 문자열로 저장 — 칸별로 다시 쪼개서 채움 */
+  TR_SLOTS.forEach(([id,k])=>set(id,((meta.tr||'').match(new RegExp(k+'\\s*(\\d+)'))||[])[1]));
   renderOut(genOutput(all,meta));
   setLd(false);
   loadHistList();
@@ -461,8 +465,8 @@ function parseRaw(raw){
       const 시간=p[0]||'', 직원=p[1]||'', 고객=p[2]||'';
       if(p.length>=5&&p[4]){
         const st=p.slice(4).join(' ');
-        const 구분=st.includes('잔액')?'잔액':'재상담';
-        r.예정.push({구분,시간,직원,고객,금액:p[3]||'',상태:st});
+        /* 금액 있는 줄은 상태(잔액/추가/미등록)와 무관하게 전부 잔액 — 재상담 칸은 항상 "-" */
+        r.예정.push({구분:'잔액',시간,직원,고객,금액:p[3]||'',상태:st});
       }else{
         r.예정.push({구분:'상담',시간,직원,고객,사이즈:p[3]||''});
       }
@@ -779,9 +783,11 @@ function onNum(){
 }
 
 let metaTimer=null;
+const TR_SLOTS=[['gTrA','오전'],['gTrB','오후'],['gTrC','저녁']];
 function readMeta(){
   const g=id=>(document.getElementById(id).value||'').trim();
-  return {sc:g('gSc'), tm:g('gTm'), da:g('gDa'), nb:parseInt(document.getElementById('gNb').value)||0, tr:g('gTr')};
+  const tr=TR_SLOTS.filter(([id])=>g(id)).map(([id,k])=>k+g(id)).join('>');
+  return {sc:g('gSc'), tm:g('gTm'), da:g('gDa'), nb:parseInt(document.getElementById('gNb').value)||0, tr};
 }
 function onMeta(){
   clearTimeout(metaTimer);
