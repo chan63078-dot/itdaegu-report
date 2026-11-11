@@ -58,8 +58,6 @@ body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:14
 .result-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--r);overflow:hidden;margin-bottom:80px;}
 .result-hdr{display:flex;align-items:center;padding:11px 14px;border-bottom:1px solid var(--border);gap:8px;}
 .result-hdr h2{font-size:13px;font-weight:700;flex:1;}
-.hist-row{display:flex;align-items:center;gap:8px;padding:7px 14px;border-bottom:1px solid var(--border);font-size:11px;color:var(--muted);}
-.hist-row select{background:var(--bg3);border:1px solid var(--border);border-radius:6px;color:var(--text);font-size:11px;padding:3px 8px;outline:none;font-family:var(--font);}
 .out-box{background:var(--bg);font-family:'D2Coding','Consolas',monospace;font-size:12px;line-height:1.9;padding:14px 16px;white-space:pre-wrap;word-break:break-word;max-height:50vh;overflow-y:auto;-webkit-overflow-scrolling:touch;}
 .out-box .s{color:var(--accent);font-weight:700;}
 .out-box .t{color:var(--yellow);font-weight:700;}
@@ -205,13 +203,6 @@ body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:14
       <div class="result-hdr">
         <h2>📋 최종 취합 결과</h2>
         <button class="btn btn-q btn-sm" onclick="loadAllAndRender()">🔄</button>
-      </div>
-      <div class="hist-row">
-        <span>기록:</span>
-        <select id="histSel" onchange="loadHistory(this.value)">
-          <option value="">현재 데이터</option>
-        </select>
-        <span id="histLbl" style="color:var(--accent);font-weight:700;margin-left:auto;"></span>
       </div>
       <div class="out-box" id="outBox">
         <span style="color:var(--muted)">각 팀 페이지에서 팀원들이 입력하면 여기서 취합됩니다.</span>
@@ -406,7 +397,6 @@ async function loadAllAndRender(){
   TR_SLOTS.forEach(([id,k])=>set(id,((meta.tr||'').match(new RegExp(k+'\\s*(\\d+)'))||[])[1]));
   renderOut(genOutput(all,meta));
   setLd(false);
-  loadHistList();
 }
 
 function updateCard(id,d){
@@ -738,7 +728,6 @@ async function saveTeam(ka){
   if(!Object.keys(upd).length){setSyncSt('ok');return;}
   upd['updatedAt']=toDay();
   const ok=await dbPatch(`teams/${team}`,upd,ka);
-  if(ok)await dbPatch(`history/${toDay()}/${team}`,upd,ka);
   if(ok)applySaved(upd,numRow1,numRow2);
   setSyncSt(ok?'ok':'err');
   if(ok&&!ka)toast('\uD83D\uDCBE \uC800\uC7A5 \uC644\uB8CC');
@@ -795,7 +784,6 @@ function onMeta(){
     const m=readMeta();
     const snap={sc:m.sc||null,tm:m.tm||null,da:m.da||null,nb:m.nb>0?m.nb:null,tr:m.tr||null};
     await dbSet('meta',snap);
-    await dbSet(`history/${toDay()}/__meta__`,snap);
     if(!curTeam)loadAllAndRender();
   },1000);
 }
@@ -805,26 +793,6 @@ function setSyncSt(s){
   if(s==='ok'){dot.className='sdot ok';lbl.textContent='저장됨';lbl.style.color='';}
   else if(s==='err'){dot.className='sdot';lbl.textContent='오류';lbl.style.color='var(--red)';}
   else{dot.className='sdot';lbl.textContent='저장 중...';lbl.style.color='';}
-}
-
-/* ══ 히스토리 ══ */
-async function loadHistList(){
-  const h=await fetch(`${DB}/history.json?shallow=true`).then(r=>r.json()).catch(()=>null); /* 날짜 키만 받음 */
-  const sel=document.getElementById('histSel');
-  const dates=Object.keys(h||{}).sort().reverse();
-  sel.innerHTML='<option value="">현재 데이터</option>'+dates.map(d=>`<option value="${d}">${d}</option>`).join('');
-}
-async function loadHistory(date){
-  if(!date){loadAllAndRender();document.getElementById('histLbl').textContent='';return;}
-  setLd(true);
-  const h=await dbGet(`history/${date}`);
-  document.getElementById('histLbl').textContent=`📅 ${date}`;
-  if(!h){document.getElementById('outBox').innerHTML='<span style="color:var(--muted)">해당 날짜 기록 없음</span>';setLd(false);return;}
-  const wrapped={};
-  TEAMS.forEach(t=>{wrapped[t.id]=h[t.id]||null;});
-  const metaH=(await dbGet(`history/${date}/__meta__`))||(await dbGet('meta'))||{};
-  renderOut(genOutput(wrapped,metaH));
-  setLd(false);
 }
 
 /* ══ 복사 ══ */
